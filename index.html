@@ -1,0 +1,1343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Neural Entrainment Sandbox</title>
+<style>
+  :root{
+    --bg:#04060a; --panel:rgba(8,12,18,.88); --panel2:rgba(14,20,30,.92);
+    --line:rgba(120,220,255,.14); --line2:rgba(120,220,255,.28);
+    --cy:#5ef2ff; --mg:#ff4fd8; --am:#ffb547; --rd:#ff3b5c;
+    --txt:#d4ecf2; --dim:#6f8a96; --faint:#3a4b55;
+    --mono:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:var(--sans);overflow:hidden}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  button,select,input{font:inherit;color:inherit}
+  .hidden{display:none!important}
+
+  /* ---------- Setup overlay ---------- */
+  #setup{position:fixed;inset:0;z-index:20;display:flex;justify-content:center;align-items:flex-start;
+    overflow-y:auto;padding:32px 16px;background:radial-gradient(ellipse at 50% 30%,rgba(10,30,45,.55),rgba(2,4,8,.94) 70%)}
+  .card{width:100%;max-width:820px;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:28px;box-shadow:0 0 80px rgba(94,242,255,.06),inset 0 1px 0 rgba(255,255,255,.03);backdrop-filter:blur(8px)}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.22em;color:var(--cy);text-transform:uppercase}
+  h1{font-size:28px;font-weight:600;margin:6px 0 4px;letter-spacing:-.01em}
+  .sub{color:var(--dim);font-size:14px;line-height:1.55;margin:0 0 18px;max-width:640px}
+  .warn{border:1px solid rgba(255,181,71,.35);background:rgba(255,181,71,.06);border-radius:10px;padding:12px 14px;
+    font-size:12.5px;line-height:1.55;color:#f3d9b0;margin-bottom:20px}
+  .warn b{color:var(--am)}
+  .sec{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase;margin:20px 0 10px;
+    display:flex;align-items:center;gap:10px}
+  .sec::after{content:"";flex:1;height:1px;background:var(--line)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tog{display:flex;align-items:flex-start;gap:12px;text-align:left;width:100%;padding:11px 12px;border-radius:10px;cursor:pointer;
+    background:rgba(255,255,255,.02);border:1px solid var(--line);transition:border-color .2s,background .2s,opacity .2s}
+  .tog:hover{border-color:var(--line2)}
+  .tog .sw{flex:none;width:34px;height:18px;border-radius:9px;background:#1b2731;position:relative;margin-top:2px;transition:background .2s}
+  .tog .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#5c7482;transition:transform .2s,background .2s}
+  .tog[aria-pressed="true"] .sw{background:rgba(94,242,255,.25)}
+  .tog[aria-pressed="true"] .sw::after{transform:translateX(16px);background:var(--cy);box-shadow:0 0 10px var(--cy)}
+  .tog[data-key="engine"][aria-pressed="true"] .sw{background:rgba(255,79,216,.25)}
+  .tog[data-key="engine"][aria-pressed="true"] .sw::after{background:var(--mg);box-shadow:0 0 10px var(--mg)}
+  .tog b{display:block;font-size:13.5px;font-weight:600}
+  .tog small{display:block;color:var(--dim);font-size:11.5px;line-height:1.4;margin-top:2px}
+  .tog.muted{opacity:.4}
+  .tog.master{grid-column:1/-1;border-color:rgba(255,79,216,.3)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex-wrap:wrap}
+  .seg button{flex:1;background:transparent;border:0;padding:9px 10px;font-size:12.5px;color:var(--dim);cursor:pointer;white-space:nowrap;
+    border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed="true"]{background:rgba(94,242,255,.12);color:var(--cy)}
+  .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+  .btn{border:1px solid var(--line2);background:rgba(94,242,255,.06);color:var(--txt);border-radius:10px;padding:13px 20px;
+    font-weight:600;font-size:14px;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s;letter-spacing:.02em}
+  .btn:hover:not(:disabled){background:rgba(94,242,255,.14);box-shadow:0 0 24px rgba(94,242,255,.12)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.vr{background:linear-gradient(90deg,rgba(94,242,255,.2),rgba(255,79,216,.2));border-color:rgba(255,79,216,.45)}
+  .keys{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;font-size:12px;color:var(--dim);margin-top:6px}
+  .keys div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--faint);padding:4px 0}
+  kbd{font-family:var(--mono);font-size:11px;color:var(--txt);background:#121b24;border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+  #vrNote{font-size:12px;color:var(--dim);align-self:center}
+
+  /* ---------- Session panel ---------- */
+  #panel{position:fixed;top:12px;right:12px;bottom:12px;width:340px;z-index:10;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;overflow-y:auto;padding:16px;backdrop-filter:blur(10px);scrollbar-width:thin;scrollbar-color:var(--faint) transparent}
+  #panel .sec{margin:16px 0 8px}
+  .readouts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .ro{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-width:0}
+  .ro span{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+  .ro output{display:block;font-family:var(--mono);font-size:15px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .ro.wide{grid-column:1/-1}
+  #stateBadge{color:var(--cy)}
+  .breathbar{height:4px;border-radius:2px;background:#13202a;overflow:hidden;margin-top:6px}
+  .breathbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cy),var(--mg))}
+  label.sl{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px}
+  label.sl output{float:right;font-family:var(--mono);color:var(--txt)}
+  input[type=range]{width:100%;accent-color:var(--cy);height:20px}
+  .act{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .act .btn{padding:12px 6px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase}
+  .act .btn small{display:block;font-weight:400;color:var(--dim);font-family:var(--mono);font-size:10px;margin-top:3px}
+  #btnStim.on{background:rgba(94,242,255,.28);box-shadow:0 0 30px rgba(94,242,255,.35)}
+  #btnAnchor{border-color:rgba(255,79,216,.45);background:rgba(255,79,216,.07)}
+  #btnNovel{border-color:rgba(255,181,71,.45);background:rgba(255,181,71,.07)}
+  select{width:100%;background:#0d151d;border:1px solid var(--line);border-radius:7px;padding:7px;font-size:12px}
+  .sel3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  #panel .tog{padding:8px 10px;gap:10px}
+  #panel .tog small{display:none}
+  #panel .grid2{gap:6px}
+  .foot{display:flex;gap:8px;margin-top:16px}
+  .foot .btn{flex:1;padding:10px;font-size:12px}
+  #endBtn{border-color:rgba(255,59,92,.4);background:rgba(255,59,92,.07)}
+  #hint{position:fixed;left:14px;bottom:12px;z-index:9;font-family:var(--mono);font-size:11px;color:var(--faint);pointer-events:none}
+  #showPanel{position:fixed;top:12px;right:12px;z-index:9}
+
+  @media (max-width:720px){
+    .grid2,.keys{grid-template-columns:1fr}
+    .card{padding:20px}
+    #panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:48vh}
+    #hint{display:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= PRE-SESSION SETUP ================= -->
+<div id="setup">
+  <div class="card">
+    <div class="eyebrow">Neuro-Lab · Experimental Build</div>
+    <h1>Sensory &amp; Neural Entrainment Sandbox</h1>
+    <p class="sub">Procedural binaural / isochronic entrainment, breath &amp; pulse pacing, cross-modal stimulus sync and Pavlovian anchoring, with an optional autonomous subconscious layer stack. No text renders inside the VR scene.</p>
+
+    <div class="warn">
+      <b>Read first.</b> This contains brief flashes, colour strobes and visual motion. <b>Don't use it if you have photosensitive epilepsy, a seizure history, vestibular or cardiac conditions, or are pregnant.</b> Flash events are capped at 3 per second or fewer, but stop if you feel dizzy, nauseous or unwell. Use headphones at low volume; binaural beats need stereo. This is an art and perception experiment, not a medical or therapeutic device.
+      End anytime: <kbd>Esc</kbd> on desktop, or hold <b>both grip buttons</b> for 1.5 s in VR.
+    </div>
+
+    <div class="sec">Subconscious layers</div>
+    <div class="grid2" id="setupToggles"></div>
+
+    <div class="sec">Visual mode</div>
+    <div class="seg" data-bind="mode">
+      <button data-v="orb">Void · Focal Orb</button>
+      <button data-v="wave">Cross-Modal Wave</button>
+      <button data-v="tunnel">Time-Dilation Tunnel</button>
+    </div>
+
+    <div class="sec">Entrainment start point</div>
+    <div class="seg" data-bind="preset">
+      <button data-v="theta">Theta · 6 Hz</button>
+      <button data-v="alpha">Alpha/Beta · 12 Hz</button>
+      <button data-v="gamma">Gamma · 40 Hz</button>
+    </div>
+
+    <div class="cta">
+      <button class="btn vr" id="vrBtn" disabled>Enter VR</button>
+      <button class="btn" id="startBtn">Start 2D Session</button>
+      <span id="vrNote">Checking for WebXR…</span>
+    </div>
+
+    <div class="sec">Controls</div>
+    <div class="keys">
+      <div><span>Stimulus / touch sync (hold)</span><kbd>Space</kbd></div>
+      <div><span>VR: stimulus</span><kbd>R trigger</kbd></div>
+      <div><span>Trigger anchor</span><kbd>A</kbd></div>
+      <div><span>VR: anchor</span><kbd>L trigger</kbd></div>
+      <div><span>Novelty reset</span><kbd>N</kbd></div>
+      <div><span>VR: novelty / mode</span><kbd>A·X / B·Y</kbd></div>
+      <div><span>Intensity ±</span><kbd>↑ ↓</kbd></div>
+      <div><span>VR: intensity / carrier</span><kbd>R / L stick</kbd></div>
+      <div><span>Visual mode</span><kbd>1 2 3</kbd></div>
+      <div><span>Hide panel · Look around</span><kbd>H · drag</kbd></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= IN-SESSION PANEL (2D only) ================= -->
+<aside id="panel" class="hidden" aria-label="Session controls">
+  <div class="eyebrow">Live Readout</div>
+  <div class="readouts" style="margin-top:8px">
+    <div class="ro wide"><span>Entrainment state</span><output id="roState"><b id="stateBadge">—</b></output></div>
+    <div class="ro"><span>Carrier</span><output id="roCarrier">—</output></div>
+    <div class="ro"><span>Beat Δ</span><output id="roBeat">—</output></div>
+    <div class="ro"><span>L / R</span><output id="roLR">—</output></div>
+    <div class="ro"><span>Pulse</span><output id="roHeart">—</output></div>
+    <div class="ro wide"><span>Breath · in / out · rate</span><output id="roBreath">—</output><div class="breathbar"><i id="breathBar"></i></div></div>
+    <div class="ro"><span>Drift</span><output id="roDrift">—</output></div>
+    <div class="ro"><span>Time dilation</span><output id="roDil">—</output></div>
+    <div class="ro"><span>Saccade inj.</span><output id="roSac">0</output></div>
+    <div class="ro"><span>Anchors</span><output id="roAnc">0</output></div>
+    <div class="ro wide"><span>Session</span><output id="roTime">00:00</output></div>
+  </div>
+
+  <div class="sec">Stimulus</div>
+  <div class="act">
+    <button class="btn" id="btnStim">Touch Sync<small>hold · space</small></button>
+    <button class="btn" id="btnAnchor">Anchor<small>A</small></button>
+    <button class="btn" id="btnNovel">Novelty<small>N</small></button>
+  </div>
+
+  <div class="sec">Pacing</div>
+  <label class="sl" for="inInt">Pacing &amp; intensity <output id="outInt">25%</output></label>
+  <input type="range" id="inInt" min="0" max="100" value="25">
+  <div class="seg" data-bind="preset" style="margin-top:6px">
+    <button data-v="theta">Theta</button><button data-v="alpha">α/β</button><button data-v="gamma">Gamma</button>
+  </div>
+  <label class="sl" for="inCar">Carrier frequency <output id="outCar">200 Hz</output></label>
+  <input type="range" id="inCar" min="100" max="432" value="200">
+  <label class="sl">Audio entrainment</label>
+  <div class="seg" data-bind="audioMode">
+    <button data-v="bin">Binaural</button><button data-v="iso">Isochronic</button><button data-v="both">Both</button>
+  </div>
+  <label class="sl" for="inVol">Master volume <output id="outVol">60%</output></label>
+  <input type="range" id="inVol" min="0" max="100" value="60">
+
+  <div class="sec">Visual mode</div>
+  <div class="seg" data-bind="mode">
+    <button data-v="orb">Orb</button><button data-v="wave">Wave</button><button data-v="tunnel">Tunnel</button>
+  </div>
+
+  <div class="sec">Anchor signature</div>
+  <div class="sel3">
+    <select id="ancChord" aria-label="Anchor chord">
+      <option value="prism">Prism chord</option><option value="void">Tritone void</option>
+      <option value="lumen">Lumen maj9</option><option value="ember">Ember m11</option>
+    </select>
+    <select id="ancColor" aria-label="Anchor colours">
+      <option value="cm">Cyan / Magenta</option><option value="by">Blue / Yellow</option><option value="rg">Red / Green</option>
+    </select>
+    <select id="ancHaptic" aria-label="Anchor haptic pattern">
+      <option value="heartbeat">Lub-dub ×2</option><option value="triple">Triple tap</option><option value="swell">Swell</option>
+    </select>
+  </div>
+
+  <div class="sec">Subconscious layers</div>
+  <div class="grid2" id="panelToggles"></div>
+
+  <div class="foot">
+    <button class="btn" id="hideBtn">Hide (H)</button>
+    <button class="btn" id="endBtn">End (Esc)</button>
+  </div>
+</aside>
+<button class="btn hidden" id="showPanel">Panel</button>
+<div id="hint" class="hidden">drag to look · H panel · Esc end</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   STATE
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => t * t * (3 - 2 * t);
+const TAU = Math.PI * 2, DEG = Math.PI / 180;
+
+const S = {
+  running: false, mode: 'orb', preset: 'theta', audioMode: 'both',
+  intensity: 0.0, carrier: 200, volume: 0.6, rootShift: 1,
+  layers: { engine: true, shepard: true, breath: true, looming: true, tilt: true, saccade: true },
+  anchor: { chord: 'prism', colors: 'cm', haptic: 'heartbeat' },
+  sessionT: 0, beat: 6, carrierEff: 200, heartBpm: 60, heartPhase: 0, pulse: 0, burst: 0,
+  breath: { phase: 0, half: 0, value: 0, flow: 0, inh: 4, exh: 4, drift: 0, cycle: 0 },
+  dilation: 1, flashFrames: 0, lastSaccade: -9, lastAnchor: -9,
+  counts: { saccade: 0, anchor: 0, stim: 0, novelty: 0 },
+};
+const on = k => S.layers.engine && S.layers[k];
+const PRESETS = { theta: 0, alpha: Math.log(12 / 6) / Math.log(40 / 6), gamma: 1 };
+S.intensity = PRESETS.theta;
+
+try {
+  const saved = JSON.parse(localStorage.getItem('nes.anchor') || 'null');
+  if (saved) Object.assign(S.anchor, saved);
+} catch (e) { /* storage unavailable */ }
+
+function stateName(f) {
+  if (f < 4) return 'DELTA · deep';
+  if (f < 8) return 'THETA · trance / hypnagogic';
+  if (f < 13) return 'ALPHA · relaxed focus';
+  if (f < 30) return 'BETA · active focus';
+  return 'GAMMA · peak synchrony';
+}
+
+/* =====================================================================
+   PROCEDURAL AUDIO ENGINE
+   ===================================================================== */
+class NeuroAudio {
+  constructor() { this.ctx = null; this.acc = 0; this.shepPos = 0; }
+
+  start() {
+    if (!this.ctx) this.build();
+    const p = this.ctx.state !== 'running' ? this.ctx.resume() : Promise.resolve();
+    const t = this.ctx.currentTime, g = this.master.gain;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(S.volume, t + 2.5);
+    return p;
+  }
+
+  stop() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, g = this.master.gain;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0, t + 1.2);
+    setTimeout(() => { if (!S.running && this.ctx.state === 'running') this.ctx.suspend(); }, 1500);
+  }
+
+  setVolume(v) {
+    if (!this.ctx) return;
+    this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1);
+  }
+
+  build() {
+    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+    this.master = ctx.createGain(); this.master.gain.value = 0;
+    this.master.connect(comp).connect(ctx.destination);
+
+    // Generated reverb (no files)
+    this.verb = ctx.createConvolver(); this.verb.buffer = this.impulse(3.2, 2.8);
+    this.verbSend = ctx.createGain(); this.verbSend.gain.value = 0.35;
+    this.verbSend.connect(this.verb).connect(this.master);
+    this.fx = ctx.createGain(); this.fx.gain.value = 0.9;
+    this.fx.connect(this.master); this.fx.connect(this.verbSend);
+
+    // --- Binaural pair (hard-panned via merger) ---
+    const merger = ctx.createChannelMerger(2);
+    this.oL = ctx.createOscillator(); this.oR = ctx.createOscillator();
+    this.oL.frequency.value = 197; this.oR.frequency.value = 203;
+    this.oL.connect(merger, 0, 0); this.oR.connect(merger, 0, 1);
+    this.binBus = ctx.createGain(); this.binBus.gain.value = 0;
+    merger.connect(this.binBus).connect(this.master);
+
+    // --- Isochronic: carrier amplitude-gated by a smoothed square LFO ---
+    this.isoOsc = ctx.createOscillator(); this.isoOsc.frequency.value = 200;
+    this.isoAmp = ctx.createGain(); this.isoAmp.gain.value = 0;
+    this.lfo = ctx.createOscillator(); this.lfo.frequency.value = 6;
+    const shaper = ctx.createWaveShaper(), curve = new Float32Array(2048);
+    for (let i = 0; i < curve.length; i++) {
+      const x = i / (curve.length - 1) * 2 - 1;
+      curve[i] = 0.5 + 0.5 * Math.tanh(5 * x) / Math.tanh(5); // 0..1 soft-edged gate (no clicks)
+    }
+    shaper.curve = curve;
+    this.lfo.connect(shaper).connect(this.isoAmp.gain);
+    this.isoBus = ctx.createGain(); this.isoBus.gain.value = 0;
+    this.isoOsc.connect(this.isoAmp).connect(this.isoBus).connect(this.master);
+
+    // --- Brown noise source buffer ---
+    const len = ctx.sampleRate * 6, nb = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = nb.getChannelData(c); let last = 0;
+      for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+      // crossfade loop seam
+      const xf = 2048; for (let i = 0; i < xf; i++) { const a = i / xf; d[len - xf + i] = d[len - xf + i] * (1 - a) + d[i] * a; }
+    }
+    this.noiseBuf = nb;
+
+    // Breath: brown noise -> lowpass -> gain (driven by breath pacer)
+    const bSrc = ctx.createBufferSource(); bSrc.buffer = nb; bSrc.loop = true;
+    this.breathLP = ctx.createBiquadFilter(); this.breathLP.type = 'lowpass'; this.breathLP.Q.value = 0.8; this.breathLP.frequency.value = 400;
+    this.breathGain = ctx.createGain(); this.breathGain.gain.value = 0;
+    bSrc.connect(this.breathLP).connect(this.breathGain).connect(this.master);
+    this.breathGain.connect(this.verbSend);
+
+    // Warm brown-noise bed (the Shepard tone hides beneath this)
+    const bed = ctx.createBufferSource(); bed.buffer = nb; bed.loop = true; bed.playbackRate.value = 0.83;
+    const bedLP = ctx.createBiquadFilter(); bedLP.type = 'lowpass'; bedLP.frequency.value = 320;
+    this.bedGain = ctx.createGain(); this.bedGain.gain.value = 0;
+    bed.connect(bedLP).connect(this.bedGain).connect(this.master);
+
+    // --- Shepard-Risset glissando: N octave-spaced sines, raised-cosine spectral envelope ---
+    this.N = 8; this.fMin = 32;
+    this.shepBus = ctx.createGain(); this.shepBus.gain.value = 0;
+    const shepLP = ctx.createBiquadFilter(); shepLP.type = 'lowpass'; shepLP.frequency.value = 1800;
+    shepLP.connect(this.shepBus).connect(this.master);
+    this.shep = [];
+    for (let i = 0; i < this.N; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = this.fMin * 2 ** i; g.gain.value = 0;
+      o.connect(g).connect(shepLP); o.start();
+      this.shep.push({ o, g, prev: i });
+    }
+
+    [this.oL, this.oR, this.isoOsc, this.lfo, bSrc, bed].forEach(n => n.start());
+  }
+
+  impulse(dur, decay) {
+    const ctx = this.ctx, len = Math.floor(ctx.sampleRate * dur), b = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+    }
+    return b;
+  }
+
+  // Click-free one-shot envelope
+  env(param, t, peak, att, dec) {
+    param.setValueAtTime(0, t);
+    param.linearRampToValueAtTime(peak, t + att);
+    param.setTargetAtTime(0, t + att, dec / 4);
+  }
+
+  tone(freq, t, { type = 'sine', peak = 0.2, att = 0.005, dec = 1.5, pan = 0, dest = this.fx } = {}) {
+    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner();
+    o.type = type; o.frequency.value = freq; p.pan.value = pan;
+    this.env(g.gain, t, peak, att, dec);
+    o.connect(g).connect(p).connect(dest);
+    o.start(t); o.stop(t + att + dec + 0.2);
+  }
+
+  chime(strength = 1) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.005;
+    let f = S.carrierEff * 2; while (f > 900) f /= 2; while (f < 260) f *= 2;
+    const parts = [[1, 1, 2.2], [2, .45, 1.6], [3, .25, 1.2], [4.01, .16, .9], [5.98, .08, .6]];
+    const pan = (Math.random() - .5) * .6;
+    parts.forEach(([r, a, d]) => this.tone(f * r, t, { peak: 0.16 * a * strength, dec: d, pan }));
+  }
+
+  thump(level = 0.55) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime + 0.002, o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(78, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.18);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.004); g.gain.setTargetAtTime(0, t + 0.01, 0.06);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.5);
+  }
+
+  anchorChord(name) {
+    if (!this.ctx) return;
+    // Anchor signature is pitch-invariant (fixed 110 Hz root) so it stays identical across novelty resets.
+    const CH = { prism: [0, 7, 14, 18, 23], void: [0, 6, 11, 17, 22], lumen: [0, 4, 7, 11, 14], ember: [0, 3, 10, 14, 17] };
+    const t = this.ctx.currentTime + 0.005, root = 110;
+    (CH[name] || CH.prism).forEach((st, i) => {
+      const f = root * 2 ** (st / 12), pan = (i / 4 - .5) * .8;
+      this.tone(f, t, { type: 'triangle', peak: 0.09, att: 0.012, dec: 2.4, pan });
+      this.tone(f * 2, t, { peak: 0.04, att: 0.004, dec: 1.2, pan: -pan });
+    });
+    this.noiseBurst(t, 3200, 0.12, 0.35);
+    this.thump(0.35);
+  }
+
+  noiseBurst(t, freq, peak, dur, sweepTo) {
+    const ctx = this.ctx, s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = this.noiseBuf; bp.type = 'bandpass'; bp.Q.value = 2.5;
+    bp.frequency.setValueAtTime(freq, t);
+    if (sweepTo) bp.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + dur * 0.4); g.gain.setTargetAtTime(0, t + dur * 0.5, dur * 0.2);
+    s.connect(bp).connect(g).connect(this.fx);
+    s.start(t, Math.random() * 4); s.stop(t + dur * 2 + 0.3);
+  }
+
+  novelty() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.005;
+    this.noiseBurst(t, 180, 0.5, 0.7, 5200);
+    setTimeout(() => this.chime(0.9), 380);
+  }
+
+  update(dt) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.acc += dt;
+    if (this.acc < 0.025) return;            // ~40 Hz control rate is plenty, keeps automation timeline light
+    const step = this.acc; this.acc = 0;
+    const t = this.ctx.currentTime, tc = 0.06;
+    const car = S.carrierEff, beat = S.beat;
+
+    this.oL.frequency.setTargetAtTime(car - beat / 2, t, 0.12);
+    this.oR.frequency.setTargetAtTime(car + beat / 2, t, 0.12);
+    this.isoOsc.frequency.setTargetAtTime(car, t, 0.12);
+    this.lfo.frequency.setTargetAtTime(beat, t, 0.12);
+
+    const bin = S.audioMode !== 'iso', iso = S.audioMode !== 'bin', both = bin && iso;
+    this.binBus.gain.setTargetAtTime(S.running && bin ? (both ? 0.13 : 0.17) : 0, t, 0.3);
+    this.isoBus.gain.setTargetAtTime(S.running && iso ? (both ? 0.05 : 0.08) : 0, t, 0.3);
+
+    // Breath: airflow-shaped noise. Sharp exhales are louder & darker.
+    const B = S.breath, f = B.flow;
+    const g = S.running ? 0.035 + 0.30 * f : 0;
+    this.breathGain.gain.setTargetAtTime(g, t, tc);
+    this.breathLP.frequency.setTargetAtTime(B.half === 0 ? 260 + 1500 * f : 180 + 1000 * f, t, tc);
+
+    this.bedGain.gain.setTargetAtTime(S.running ? 0.11 : 0, t, 0.5);
+
+    // Shepard-Risset: -24 dBFS bus (10^(-24/20) ≈ 0.063)
+    this.shepBus.gain.setTargetAtTime(S.running && on('shepard') ? 0.063 : 0, t, 1.5);
+    const rate = (1 / 26) * (0.6 + 1.4 * S.intensity);   // octaves per second
+    this.shepPos = (this.shepPos + step * rate) % this.N;
+    for (let i = 0; i < this.N; i++) {
+      const v = this.shep[i], oct = (i + this.shepPos) % this.N;
+      const fr = this.fMin * 2 ** oct;
+      const amp = (0.5 - 0.5 * Math.cos(TAU * oct / this.N)) * 2 / this.N; // zero at both spectral edges
+      if (oct < v.prev) { v.o.frequency.cancelScheduledValues(t); v.o.frequency.setValueAtTime(fr, t); }
+      else v.o.frequency.setTargetAtTime(fr, t, 0.03);
+      v.g.gain.setTargetAtTime(amp, t, 0.05);
+      v.prev = oct;
+    }
+  }
+}
+const audio = new NeuroAudio();
+
+/* =====================================================================
+   RENDERER / SCENE
+   ===================================================================== */
+THREE.ColorManagement.enabled = false;
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 400);
+camera.position.set(0, 1.6, 0);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+
+// Vestibular pivot: the whole world rotates around head height.
+const tiltPivot = new THREE.Group(); tiltPivot.position.y = 1.6; scene.add(tiltPivot);
+const world = new THREE.Group(); world.position.y = -1.6; tiltPivot.add(world);
+
+// Palette (shared by reference across every shader)
+const colA = new THREE.Color(), colB = new THREE.Color(), colC = new THREE.Color();
+const pal = { h: 0.52, target: 0.52 };
+function applyPalette(h) {
+  colA.setHSL(((h % 1) + 1) % 1, 0.85, 0.55);
+  colB.setHSL((((h + 0.13) % 1) + 1) % 1, 0.9, 0.5);
+  colC.setHSL((((h + 0.5) % 1) + 1) % 1, 0.95, 0.6);
+}
+applyPalette(pal.h);
+
+const U = {
+  uTime: { value: 0 }, uPulse: { value: 0 }, uBreath: { value: 0 }, uBurst: { value: 0 },
+  uInt: { value: 0 }, uGeo: { value: 0.6 }, uPx: { value: 800 },
+  uColA: { value: colA }, uColB: { value: colB }, uColC: { value: colC },
+};
+
+const NOISE = /* glsl */`
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+10.0)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+float snoise(vec3 v){
+  const vec2 C=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
+  vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
+  vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.0-g; vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
+  vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
+  i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+  float n_=0.142857142857; vec3 ns=n_*D.wyz-D.xzx;
+  vec4 j=p-49.0*floor(p*ns.z*ns.z);
+  vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.0*x_);
+  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.0-abs(x)-abs(y);
+  vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.0+1.0; vec4 s1=floor(b1)*2.0+1.0; vec4 sh=-step(h,vec4(0.0));
+  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+  p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;
+  vec4 m=max(0.5-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
+  return 105.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}`;
+const UNI = `uniform float uTime,uPulse,uBreath,uBurst,uInt,uGeo,uPx; uniform vec3 uColA,uColB,uColC;`;
+
+/* ---------------- MODE 1: VOID / FOCAL ORB ---------------- */
+const ORB_POS = new THREE.Vector3(0, 1.5, -2.4);
+const orbGroup = new THREE.Group(); orbGroup.position.copy(ORB_POS); world.add(orbGroup);
+
+const orbMat = new THREE.ShaderMaterial({
+  uniforms: { ...U },
+  vertexShader: `${UNI}${NOISE}
+    varying vec3 vN; varying vec3 vV; varying float vD;
+    void main(){
+      vec3 p=position;
+      float n=snoise(normal*(1.4+uGeo*1.6)+vec3(0.0,uTime*0.22,uTime*0.17));
+      p+=normal*n*(0.05+0.08*uPulse+0.18*uBurst);
+      vD=n; vec4 mv=modelViewMatrix*vec4(p,1.0); vV=-mv.xyz; vN=normalMatrix*normal;
+      gl_Position=projectionMatrix*mv;
+    }`,
+  fragmentShader: `${UNI}
+    varying vec3 vN; varying vec3 vV; varying float vD;
+    void main(){
+      float fr=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.0);
+      vec3 col=mix(uColA,uColB,0.5+0.5*vD);
+      col*=0.25+1.1*fr+0.45*uPulse;
+      col+=uColC*uBurst*fr*1.8;
+      gl_FragColor=vec4(col,1.0);
+    }`,
+});
+const orbMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 6), orbMat);
+orbGroup.add(orbMesh);
+
+const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: colA, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+glow.scale.setScalar(2); orbGroup.add(glow);
+
+const orbTravel = { value: 0 };
+const orbParticles = (() => {
+  const N = 2200, dir = new Float32Array(N * 3), seed = new Float32Array(N), v = new THREE.Vector3();
+  for (let i = 0; i < N; i++) { v.randomDirection(); dir.set([v.x, v.y, v.z], i * 3); seed[i] = Math.random(); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  g.setAttribute('aDir', new THREE.BufferAttribute(dir, 3));
+  g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...U, uTravel: orbTravel },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `${UNI} uniform float uTravel; attribute vec3 aDir; attribute float aSeed;
+      varying float vA; varying float vM;
+      void main(){
+        float sp=0.6+0.8*fract(aSeed*13.7);
+        float life=fract(aSeed+uTravel*sp);
+        vec3 d=aDir; float ang=life*1.8*(fract(aSeed*7.1)-0.5)*(1.0+uGeo);
+        float c=cos(ang), s=sin(ang); d.xz=mat2(c,-s,s,c)*d.xz;
+        vec3 p=d*(0.36+life*life*3.4+uBreath*0.12);
+        vec4 mv=modelViewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mv;
+        vA=smoothstep(0.0,0.06,life)*(1.0-life); vM=fract(aSeed*3.3);
+        gl_PointSize=uPx*(0.010+0.012*uPulse+0.025*uBurst)*(1.0-life*0.5)/max(0.2,-mv.z);
+      }`,
+    fragmentShader: `${UNI} varying float vA; varying float vM;
+      void main(){ float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.0,d);
+        gl_FragColor=vec4(mix(uColA,uColC,vM)*1.4,a*vA); }`,
+  });
+  const p = new THREE.Points(g, m); p.frustumCulled = false; return p;
+})();
+orbGroup.add(orbParticles);
+
+/* ---------------- MODE 2: CROSS-MODAL WAVE ---------------- */
+const waveGroup = new THREE.Group(); world.add(waveGroup);
+const RIP_N = 8;
+const ripU = { value: Array.from({ length: RIP_N }, () => new THREE.Vector4(0, 0, 0, -100)) };
+const ripS = { value: new Array(RIP_N).fill(0) };
+const ripSpeed = { value: 1.4 };
+let ripIdx = 0;
+
+function makeWaveMat(base) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...U, uRip: ripU, uRipS: ripS, uSpeed: ripSpeed, uBase: { value: base } },
+    wireframe: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `${UNI}
+      uniform vec4 uRip[${RIP_N}]; uniform float uRipS[${RIP_N}]; uniform float uSpeed;
+      varying float vR; varying vec3 vW;
+      float ripple(vec3 wp){
+        float s=0.0;
+        for(int i=0;i<${RIP_N};i++){
+          float age=uTime-uRip[i].w;
+          if(age<0.0||age>6.0) continue;
+          float d=distance(wp,uRip[i].xyz);
+          float w=0.06+age*0.05; float x=(d-age*uSpeed)/w;
+          s+=uRipS[i]*exp(-x*x)*exp(-age*0.7);
+        }
+        return s;
+      }
+      void main(){
+        vec4 wp=modelMatrix*vec4(position,1.0);
+        float r=ripple(wp.xyz);
+        vec3 n=normalize(mat3(modelMatrix)*normal);
+        wp.xyz+=n*r*0.035;
+        vR=r; vW=wp.xyz;
+        gl_Position=projectionMatrix*viewMatrix*wp;
+      }`,
+    fragmentShader: `${UNI} uniform float uBase; varying float vR; varying vec3 vW;
+      void main(){
+        float sh=0.6+0.4*sin(vW.y*30.0-uTime*1.5);
+        vec3 col=uColA*uBase*sh*(0.7+0.6*uPulse)+mix(uColB,uColC,clamp(vR*0.8,0.0,1.0))*vR*1.6;
+        gl_FragColor=vec4(col,clamp(uBase*2.0+vR,0.0,1.0));
+      }`,
+  });
+}
+const bodyMat = makeWaveMat(0.55), envMat = makeWaveMat(0.16);
+const body = new THREE.Group(); body.position.set(0, 0, -2.3); waveGroup.add(body);
+const bodyParts = [];
+function part(geo, x, y, z = 0, rz = 0, sx = 1, sz = 1) {
+  const m = new THREE.Mesh(geo, bodyMat);
+  m.position.set(x, y, z); m.rotation.z = rz; m.scale.set(sx, 1, sz);
+  body.add(m); bodyParts.push(m); return m;
+}
+part(new THREE.SphereGeometry(0.11, 20, 14), 0, 1.66, 0, 0, 0.9, 1);
+part(new THREE.CapsuleGeometry(0.045, 0.08, 4, 10), 0, 1.51);
+part(new THREE.CapsuleGeometry(0.17, 0.36, 8, 20), 0, 1.24, 0, 0, 1.15, 0.65);
+part(new THREE.SphereGeometry(0.16, 18, 12), 0, 0.95, 0, 0, 1.15, 0.7);
+[-1, 1].forEach(s => {
+  part(new THREE.CapsuleGeometry(0.05, 0.25, 6, 10), 0.27 * s, 1.3, 0, 0.16 * s);
+  part(new THREE.CapsuleGeometry(0.042, 0.24, 6, 10), 0.33 * s, 1.0, 0.02, 0.06 * s);
+  part(new THREE.SphereGeometry(0.05, 10, 8), 0.35 * s, 0.8, 0.03, 0, 0.8, 0.6);
+  part(new THREE.CapsuleGeometry(0.075, 0.36, 6, 12), 0.1 * s, 0.62, 0, 0.03 * s);
+  part(new THREE.CapsuleGeometry(0.058, 0.36, 6, 12), 0.11 * s, 0.22);
+});
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16, 48, 48).rotateX(-Math.PI / 2), envMat);
+waveGroup.add(floor);
+const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(6.5, 4), envMat);
+dome.position.set(0, 1.6, -2.3); waveGroup.add(dome);
+
+const _v = new THREE.Vector3();
+function addRipple(worldPos, strength) {
+  ripU.value[ripIdx].set(worldPos.x, worldPos.y, worldPos.z, U.uTime.value);
+  ripS.value[ripIdx] = strength;
+  ripIdx = (ripIdx + 1) % RIP_N;
+}
+function randomBodyPoint() {
+  const m = bodyParts[(Math.random() * bodyParts.length) | 0], pos = m.geometry.attributes.position;
+  _v.fromBufferAttribute(pos, (Math.random() * pos.count) | 0);
+  return m.localToWorld(_v.clone());
+}
+const chestWorld = () => body.localToWorld(new THREE.Vector3(0.04, 1.3, 0.05));
+
+/* ---------------- MODE 3: TIME-DILATION TUNNEL ---------------- */
+const tunnelGroup = new THREE.Group(); world.add(tunnelGroup);
+const tunTravel = { value: 0 }, tunSides = { value: 12 }, tunTwist = { value: 0.4 }, tunWarp = { value: 0.6 };
+const tunnelGeo = new THREE.CylinderGeometry(3, 3, 240, 64, 260, true).rotateX(Math.PI / 2).translate(0, 0, -110);
+const tunnel = new THREE.Mesh(tunnelGeo, new THREE.ShaderMaterial({
+  uniforms: { ...U, uTravel: tunTravel, uSides: tunSides, uTwist: tunTwist, uWarp: tunWarp },
+  side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `${UNI}${NOISE}
+    uniform float uWarp,uTwist; varying vec2 vUv; varying float vZ;
+    void main(){
+      vUv=uv; vec3 p=position; float z=p.z;
+      float ang=atan(p.y,p.x)+uTwist*z*0.02+uTime*0.03;
+      float r=3.0*(1.0+0.22*uWarp*sin(z*0.07+uTime*0.6)+0.12*uWarp*snoise(vec3(cos(ang)*0.8,sin(ang)*0.8,z*0.04+uTime*0.08)));
+      p.x=cos(ang)*r; p.y=sin(ang)*r; vZ=-z;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+    }`,
+  fragmentShader: `${UNI}
+    uniform float uTravel,uSides; varying vec2 vUv; varying float vZ;
+    float ln(float x,float w){ return smoothstep(0.5-w,0.5,abs(fract(x)-0.5)); }
+    void main(){
+      float u=vUv.x*uSides; float v=vZ*0.35+uTravel;
+      float g=max(ln(u,0.05),ln(v,0.045));
+      float fade=exp(-vZ*0.028)*smoothstep(-2.0,3.0,vZ);
+      float band=pow(0.5+0.5*sin(v*0.6-uTime*0.5),6.0);
+      vec3 col=mix(uColA,uColB,band)*(g*(0.45+0.7*uPulse)+band*0.10)+uColC*uBurst*g*1.4;
+      gl_FragColor=vec4(col,fade*0.85);
+    }`,
+}));
+tunnel.position.y = 1.6; tunnelGroup.add(tunnel);
+
+const tunParticles = (() => {
+  const N = 1600, a = new Float32Array(N), r = new Float32Array(N), s = new Float32Array(N);
+  for (let i = 0; i < N; i++) { a[i] = Math.random() * TAU; r[i] = 0.4 + Math.random() * 2.3; s[i] = Math.random(); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  g.setAttribute('aAng', new THREE.BufferAttribute(a, 1));
+  g.setAttribute('aRad', new THREE.BufferAttribute(r, 1));
+  g.setAttribute('aSeed', new THREE.BufferAttribute(s, 1));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...U, uTravel: tunTravel }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `${UNI} uniform float uTravel; attribute float aAng,aRad,aSeed; varying float vA; varying float vM;
+      void main(){
+        float z=-230.0+mod(aSeed*240.0+uTravel*(8.0+6.0*fract(aSeed*5.1)),240.0);
+        float ang=aAng+uTime*0.05;
+        vec3 p=vec3(cos(ang)*aRad,sin(ang)*aRad,z);
+        vec4 mv=modelViewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mv;
+        vA=smoothstep(-230.0,-150.0,z)*smoothstep(6.0,0.0,z); vM=fract(aSeed*9.7);
+        gl_PointSize=uPx*(0.025+0.02*uBurst)/max(0.5,-mv.z);
+      }`,
+    fragmentShader: `${UNI} varying float vA; varying float vM;
+      void main(){ float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.0,d);
+        gl_FragColor=vec4(mix(uColB,uColC,vM)*1.3,a*vA); }`,
+  });
+  const p = new THREE.Points(g, m); p.position.y = 1.6; p.frustumCulled = false; return p;
+})();
+tunnelGroup.add(tunParticles);
+
+/* ---------------- Shockwave shells (all modes) ---------------- */
+const shells = Array.from({ length: 5 }, () => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color() }, uAlpha: { value: 0 } },
+    side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `varying vec3 vN; varying vec3 vV;
+      void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vV=-mv.xyz; vN=normalMatrix*normal; gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uAlpha; varying vec3 vN; varying vec3 vV;
+      void main(){ float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.5); gl_FragColor=vec4(uColor,f*uAlpha); }`,
+  }));
+  m.visible = false; m.userData = { age: 99, life: 1.6, speed: 4 }; world.add(m); return m;
+});
+let shellIdx = 0;
+function spawnShell(pos, color, life = 1.6, speed = 4) {
+  const s = shells[shellIdx]; shellIdx = (shellIdx + 1) % shells.length;
+  s.position.copy(pos); s.material.uniforms.uColor.value.copy(color);
+  Object.assign(s.userData, { age: 0, life, speed }); s.visible = true;
+}
+function focusPoint() {
+  if (S.mode === 'tunnel') return new THREE.Vector3(0, 1.6, -7);
+  if (S.mode === 'wave') return new THREE.Vector3(0, 1.3, -2.3);
+  return ORB_POS.clone();
+}
+
+/* ---------------- Head-locked overlays (peripheral loom, saccade, anchor) ---------------- */
+function headSphere(r, mat, order) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 64, 40), mat);
+  m.renderOrder = order; m.frustumCulled = false; camera.add(m); return m;
+}
+const loomU = { uTime: U.uTime, uPhase: { value: 0 }, uStr: { value: 0 }, uHalf: { value: new THREE.Vector2(1, 0.6) } };
+const loom = headSphere(1.0, new THREE.ShaderMaterial({
+  uniforms: loomU, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `uniform float uTime,uPhase,uStr; uniform vec2 uHalf; varying vec3 vDir; ${NOISE}
+    void main(){
+      vec3 d=normalize(vDir);
+      float fz=max(-d.z,1e-3);
+      float ax=atan(d.x,fz)/uHalf.x, ay=atan(d.y,fz)/uHalf.y;
+      float r=length(vec2(ax,ay)); if(d.z>0.0) r=2.0;
+      float mask=smoothstep(0.74,0.95,r);           // outer ~18% of the field of view only
+      if(mask<=0.001){ discard; }
+      float az=atan(ay,ax);
+      float n=snoise(vec3(cos(az)*1.6,sin(az)*1.6,uTime*0.12))*0.35+snoise(vec3(az*2.3,r*5.0,uTime*0.25))*0.18;
+      float ph=uPhase+r*2.6+n;                       // phase grows with time => rings travel inward
+      float w=pow(0.5+0.5*sin(6.28318*ph),4.0);
+      float cell=0.5+0.5*snoise(vec3(ax*7.0,ay*7.0,uTime*0.2));   // membrane / capillary texture
+      vec3 col=mix(vec3(0.32,0.01,0.07),vec3(0.16,0.03,0.24),cell);
+      float a=mask*(0.10+0.22*w*(0.6+0.4*cell))*uStr;
+      gl_FragColor=vec4(col*(0.5+1.2*w),a);
+    }`,
+}), 1000);
+
+const flash = headSphere(0.9, new THREE.MeshBasicMaterial({
+  color: 0x9a0022, transparent: true, opacity: 0.6, side: THREE.BackSide, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+}), 1003);
+flash.visible = false;
+
+// Anchor: dichoptic "impossible colour" - left eye sees colour 1, right eye colour 2 (XR layers 1/2).
+const mkAnchorMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false });
+const anchorL = headSphere(0.95, mkAnchorMat(), 1002); anchorL.layers.set(1);
+const anchorR = headSphere(0.95, mkAnchorMat(), 1002); anchorR.layers.set(2);
+const anchorDeskU = { uC1: { value: new THREE.Color() }, uC2: { value: new THREE.Color() }, uAlpha: { value: 0 }, uFlip: { value: 1 } };
+const anchorDesk = headSphere(0.95, new THREE.ShaderMaterial({
+  uniforms: anchorDeskU, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `uniform vec3 uC1,uC2; uniform float uAlpha,uFlip; varying vec3 vDir;
+    void main(){ float s=smoothstep(-0.03,0.03,normalize(vDir).x*uFlip); gl_FragColor=vec4(mix(uC1,uC2,s),uAlpha); }`,
+}), 1002);
+[anchorL, anchorR, anchorDesk].forEach(m => (m.visible = false));
+const ANCHOR_COLORS = { cm: [0x00ffff, 0xff00ff], by: [0x1e40ff, 0xffe600], rg: [0xff1030, 0x10ff60] };
+const anchorFx = { t: 99 };
+
+/* ---------------- XR controllers (textless) ---------------- */
+const controllers = [];
+const wristMat = new THREE.ShaderMaterial({
+  uniforms: { ...U, uVal: { value: 0 } }, transparent: true, side: THREE.DoubleSide, depthWrite: false,
+  vertexShader: `varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `${UNI} uniform float uVal; varying vec2 vP;
+    void main(){ float a=fract(atan(vP.x,vP.y)/6.28318+1.0);
+      vec3 c=a<uVal?mix(uColA,uColC,a):vec3(0.06,0.09,0.12); gl_FragColor=vec4(c,0.9); }`,
+});
+const wrist = new THREE.Group();
+wrist.add(new THREE.Mesh(new THREE.RingGeometry(0.028, 0.036, 64), wristMat));
+const wristCore = new THREE.Mesh(new THREE.CircleGeometry(0.02, 32), new THREE.MeshBasicMaterial({ color: colB, transparent: true, opacity: 0.85 }));
+wrist.add(wristCore);
+wrist.rotation.x = -Math.PI / 2; wrist.position.set(0, 0.02, 0.06);
+
+for (let i = 0; i < 2; i++) {
+  const c = renderer.xr.getController(i);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 8), new THREE.MeshBasicMaterial({ color: colA }));
+  c.add(tip);
+  const grip = renderer.xr.getControllerGrip(i);
+  c.addEventListener('connected', e => {
+    c.userData.src = e.data;
+    if (e.data.handedness === 'left') grip.add(wrist);
+  });
+  c.addEventListener('disconnected', () => { c.userData.src = null; if (wrist.parent === grip) grip.remove(wrist); });
+  c.addEventListener('selectstart', e => { if (!e.data.gamepad || e.data.hand) fireStimulus(1, e.data); });
+  scene.add(c); scene.add(grip); controllers.push(c);
+}
+
+/* =====================================================================
+   HAPTICS
+   ===================================================================== */
+function xrSources() {
+  const s = renderer.xr.getSession(); return s ? Array.from(s.inputSources) : [];
+}
+function pulseSrc(src, amt, ms) {
+  const h = src && src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0];
+  if (h && h.pulse) { try { const p = h.pulse(amt, ms); if (p && p.catch) p.catch(() => {}); } catch (e) { /* unsupported */ } }
+}
+function hapticAll(amt, ms, only) { (only ? [only] : xrSources()).forEach(s => pulseSrc(s, amt, ms)); }
+const HAPTIC_PATTERNS = {
+  heartbeat: [[1, 60], [0, 90], [0.6, 60], [0, 260], [1, 60], [0, 90], [0.6, 60]],
+  triple: [[1, 45], [0, 70], [1, 45], [0, 70], [1, 45]],
+  swell: [[0.25, 90], [0.45, 90], [0.7, 90], [1, 220]],
+};
+function hapticPattern(name) {
+  let t = 0;
+  (HAPTIC_PATTERNS[name] || HAPTIC_PATTERNS.heartbeat).forEach(([a, ms]) => {
+    if (a > 0) setTimeout(() => hapticAll(a, ms), t);
+    t += ms;
+  });
+}
+
+/* =====================================================================
+   EVENTS: STIMULUS / ANCHOR / NOVELTY / SACCADE
+   ===================================================================== */
+function fireStimulus(strength = 1, src) {
+  if (!S.running) return;
+  S.counts.stim++;
+  S.burst = Math.max(S.burst, strength);
+  audio.chime(strength);
+  spawnShell(focusPoint(), colC, 1.5, 4.5);
+  if (S.mode === 'wave') {
+    addRipple(randomBodyPoint(), 1.3 * strength);
+    addRipple(new THREE.Vector3((Math.random() - .5) * 2, 0, -2.3 + (Math.random() - .5) * 2), 0.8 * strength);
+  }
+  if (renderer.xr.isPresenting) { hapticAll(0.35 * strength, 60); if (src) pulseSrc(src, 0.9 * strength, 110); }
+  else if (navigator.vibrate) { try { navigator.vibrate(35); } catch (e) { /* ignore */ } }
+}
+
+function fireAnchor() {
+  const now = U.uTime.value;
+  if (!S.running || now - S.lastAnchor < 1.5) return;   // refractory: keeps flash rate well under 3/s
+  S.lastAnchor = now; S.counts.anchor++;
+  const [c1, c2] = ANCHOR_COLORS[S.anchor.colors] || ANCHOR_COLORS.cm;
+  anchorL.material.color.setHex(c1); anchorR.material.color.setHex(c2);
+  anchorDeskU.uC1.value.setHex(c1); anchorDeskU.uC2.value.setHex(c2);
+  anchorFx.t = 0;
+  audio.anchorChord(S.anchor.chord);
+  hapticPattern(S.anchor.haptic);
+  spawnShell(focusPoint(), new THREE.Color(c1), 1.2, 5);
+  spawnShell(focusPoint(), new THREE.Color(c2), 1.8, 3);
+  S.burst = Math.max(S.burst, 0.8);
+}
+
+const NOVEL_INTERVALS = [1, 9 / 8, 6 / 5, 4 / 3, 3 / 2, 8 / 9, 5 / 6, 3 / 4, 5 / 4];
+function fireNovelty() {
+  if (!S.running) return;
+  S.counts.novelty++;
+  pal.target = pal.h + 0.22 + Math.random() * 0.5;
+  let r; do { r = NOVEL_INTERVALS[(Math.random() * NOVEL_INTERVALS.length) | 0]; } while (r === S.rootShift);
+  S.rootShift = r;
+  U.uGeo.value = Math.random() * 1.6;
+  tunSides.value = [3, 4, 6, 8, 12, 16, 24][(Math.random() * 7) | 0];
+  tunTwist.value = (Math.random() - .5) * 2.4;
+  tunWarp.value = 0.2 + Math.random() * 1.4;
+  body.rotation.y = (Math.random() - .5) * 0.9;
+  orbGroup.position.set((Math.random() - .5) * 0.6, 1.35 + Math.random() * 0.35, -2.0 - Math.random() * 1.0);
+  audio.novelty();
+  spawnShell(focusPoint(), colB, 2.2, 6);
+  hapticAll(0.5, 140);
+  S.burst = Math.max(S.burst, 0.6);
+}
+
+function injectSaccade() {
+  const now = U.uTime.value;
+  if (!S.running || !on('saccade') || now - S.lastSaccade < 1.5) return;
+  S.lastSaccade = now; S.counts.saccade++;
+  flash.material.color.setHex(S.counts.saccade % 2 ? 0x9a0022 : 0x5a10a8);  // deep crimson / violet
+  S.flashFrames = 1;                                                        // exactly one rendered frame
+  audio.thump(0.5);
+}
+
+function onHeartbeat() {
+  if (S.mode === 'wave') addRipple(chestWorld(), 0.38 + 0.3 * S.intensity);
+}
+
+/* =====================================================================
+   BREATH PACER (symmetric 4:4 -> asymmetric 5.5:1.5 over 5 min)
+   ===================================================================== */
+function updateBreath(dt) {
+  const B = S.breath;
+  const target = S.running && on('breath') ? smooth(clamp(S.sessionT / 300, 0, 1)) : 0;
+  B.drift += (target - B.drift) * Math.min(1, dt * 0.05);    // ~20 s easing if toggled mid-session
+  B.inh = lerp(4, 5.5, B.drift); B.exh = lerp(4, 1.5, B.drift);
+  const dur = B.half === 0 ? B.inh : B.exh;
+  B.phase += dt / dur;
+  if (B.phase >= 1) { B.phase -= 1; B.half ^= 1; }
+  const x = B.phase;
+  if (B.half === 0) {
+    B.value = 0.5 - 0.5 * Math.cos(Math.PI * x);
+    B.flow = Math.sin(Math.PI * x);
+  } else {
+    const xe = Math.pow(x, lerp(1, 0.6, B.drift));            // front-loaded, sharper release
+    B.value = 0.5 + 0.5 * Math.cos(Math.PI * xe);
+    B.flow = Math.min(1, Math.sin(Math.PI * xe) * Math.sqrt(4 / dur));
+  }
+  B.cycle = (B.half === 0 ? x * B.inh : B.inh + x * B.exh) / (B.inh + B.exh);
+}
+
+/* =====================================================================
+   INPUT: desktop look + mouse velocity, keyboard, XR gamepads
+   ===================================================================== */
+const look = { yaw: 0, pitch: 0, ty: 0, tp: 0, drag: false, lx: 0, ly: 0 };
+const mouse = { lastT: 0, ema: 0, x: null, y: null };
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => { look.drag = true; look.lx = e.clientX; look.ly = e.clientY; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointerup', e => { look.drag = false; try { cv.releasePointerCapture(e.pointerId); } catch (_) { /* noop */ } });
+window.addEventListener('pointermove', e => {
+  const now = performance.now(), dtm = Math.max(1, now - mouse.lastT) / 1000; mouse.lastT = now;
+  const d = mouse.x === null ? 0 : Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y);
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (dtm < 0.1) { mouse.ema = lerp(mouse.ema, d / dtm, 0.5); if (mouse.ema > 2600) injectSaccade(); }
+  if (!look.drag) return;
+  look.ty -= (e.clientX - look.lx) * 0.004; look.tp -= (e.clientY - look.ly) * 0.004;
+  look.tp = clamp(look.tp, -1.3, 1.3); look.lx = e.clientX; look.ly = e.clientY;
+});
+
+let stimHold = null;
+function stimDown() {
+  if (stimHold) return;
+  fireStimulus(1); $('#btnStim').classList.add('on');
+  stimHold = setInterval(() => fireStimulus(0.55), 420);
+}
+function stimUp() { clearInterval(stimHold); stimHold = null; $('#btnStim').classList.remove('on'); }
+
+window.addEventListener('keydown', e => {
+  if (!S.running) return;
+  const tag = e.target.tagName;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) stimDown(); return; }
+  if (tag === 'SELECT') return;
+  if (e.repeat && !/Arrow/.test(e.code)) return;
+  switch (e.code) {
+    case 'KeyA': fireAnchor(); break;
+    case 'KeyN': fireNovelty(); break;
+    case 'KeyH': togglePanel(); break;
+    case 'Escape': endSession(); break;
+    case 'Digit1': setMode('orb'); break;
+    case 'Digit2': setMode('wave'); break;
+    case 'Digit3': setMode('tunnel'); break;
+    case 'ArrowUp': e.preventDefault(); setIntensity(S.intensity + 0.02); break;
+    case 'ArrowDown': e.preventDefault(); setIntensity(S.intensity - 0.02); break;
+  }
+});
+window.addEventListener('keyup', e => { if (e.code === 'Space') stimUp(); });
+window.addEventListener('blur', stimUp);
+
+const pads = {};
+let gripHold = 0;
+const prevQ = new THREE.Quaternion(); let haveQ = false;
+const MODES = ['orb', 'wave', 'tunnel'];
+function pollXR(dt) {
+  let squeezes = 0;
+  for (const src of xrSources()) {
+    const gp = src.gamepad; if (!gp) continue;
+    const h = src.handedness, p = pads[h] || (pads[h] = { trig: false, a: false, b: false, stimT: 0 });
+    const btn = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const trig = btn(0), sq = btn(1), a = btn(4), b = btn(5);
+    const sy = gp.axes.length > 3 ? gp.axes[3] : 0;
+    if (sq) squeezes++;
+    if (h === 'right') {
+      if (trig && !p.trig) { fireStimulus(1, src); p.stimT = 0; }
+      else if (trig) { p.stimT += dt; if (p.stimT > 0.42) { p.stimT = 0; fireStimulus(0.55, src); } }
+      if (Math.abs(sy) > 0.2) setIntensity(S.intensity - sy * dt * 0.25);
+    } else if (h === 'left') {
+      if (trig && !p.trig) fireAnchor();
+      if (Math.abs(sy) > 0.2) setCarrier(S.carrier - sy * dt * 40);
+    }
+    if (a && !p.a) fireNovelty();
+    if (b && !p.b) setMode(MODES[(MODES.indexOf(S.mode) + 1) % 3]);
+    p.trig = trig; p.a = a; p.b = b;
+  }
+  // Safety exit: both grips held 1.5 s
+  gripHold = squeezes >= 2 ? gripHold + dt : 0;
+  if (gripHold > 1.5) { gripHold = 0; const s = renderer.xr.getSession(); if (s) s.end(); }
+
+  // Gyro / pose angular velocity -> saccade injection
+  const q = camera.quaternion;
+  if (haveQ && dt > 0) {
+    const ang = 2 * Math.acos(Math.min(1, Math.abs(q.dot(prevQ))));
+    if (ang / dt / DEG > 140) injectSaccade();
+  }
+  prevQ.copy(q); haveQ = true;
+}
+
+/* =====================================================================
+   MAIN UPDATE LOOP
+   ===================================================================== */
+const ro = {}; ['roState', 'roCarrier', 'roBeat', 'roLR', 'roHeart', 'roBreath', 'roDrift', 'roDil', 'roSac', 'roAnc', 'roTime'].forEach(id => (ro[id] = $('#' + id)));
+let roAcc = 0, prevYaw = 0, prevPitch = 0;
+
+function update(dt) {
+  const t = (U.uTime.value += dt);
+  if (S.running) S.sessionT += dt;
+  S.beat = 6 * Math.pow(40 / 6, S.intensity);
+  S.carrierEff = clamp(S.carrier * S.rootShift, 60, 760);
+  updateBreath(dt);
+  const B = S.breath;
+
+  // Pulse pacer (rate rises with intensity; slight inhale acceleration like RSA)
+  S.heartBpm = lerp(56, 104, S.intensity) + 4 * (B.half === 0 ? B.flow : 0);
+  S.heartPhase += dt * S.heartBpm / 60;
+  if (S.heartPhase >= 1) { S.heartPhase -= 1; onHeartbeat(); }
+  const hp = S.heartPhase;
+  S.pulse = Math.exp(-hp * 9) + (hp > 0.16 ? 0.55 * Math.exp(-(hp - 0.16) * 11) : 0);
+  S.burst *= Math.exp(-dt * 2.4);
+  U.uPulse.value = S.pulse; U.uBreath.value = B.value; U.uInt.value = S.intensity; U.uBurst.value = S.burst;
+
+  // Palette easing (shortest hue path)
+  const dh = pal.target - pal.h;
+  if (Math.abs(dh) > 1e-4) { pal.h += dh * Math.min(1, dt * 7); applyPalette(pal.h); }
+
+  // Mode-specific animation
+  if (S.mode === 'orb') {
+    orbMesh.scale.setScalar(0.75 + 0.5 * B.value + 0.06 * S.pulse + 0.25 * S.burst);
+    glow.scale.setScalar(1.5 + 1.6 * B.value + 0.3 * S.pulse + 1.2 * S.burst);
+    glow.material.opacity = 0.35 + 0.35 * B.value + 0.2 * S.pulse;
+    orbTravel.value += dt * (0.04 + 0.2 * (B.half === 1 ? B.flow : 0) + 0.18 * S.intensity + 0.6 * S.burst);
+  } else if (S.mode === 'wave') {
+    ripSpeed.value = 1.2 + 2.2 * S.intensity;
+  } else {
+    const base = lerp(0.4, 5, S.intensity);
+    const osc = 0.5 + 0.5 * Math.sin(TAU * t / 40);            // slow autonomous dilation cycle
+    const speed = base * (0.35 + 1.3 * osc) + S.burst * 8;
+    S.dilation = speed / base;
+    tunTravel.value += dt * speed;
+  }
+
+  // Shockwave shells
+  for (const s of shells) {
+    const u = s.userData; if (!s.visible) continue;
+    u.age += dt; if (u.age > u.life) { s.visible = false; continue; }
+    s.scale.setScalar(0.2 + u.age * u.speed);
+    s.material.uniforms.uAlpha.value = Math.pow(1 - u.age / u.life, 2) * 1.2;
+  }
+
+  // ---- Subconscious layer 3: vestibular micro-tilt (max ±1.2°) ----
+  const tiltOn = S.running && on('tilt') ? 1 : 0;
+  const pitchT = tiltOn * 1.2 * DEG * (2 * B.value - 1);
+  const rollT = tiltOn * 0.9 * DEG * Math.sin(TAU * B.cycle + Math.PI / 2);
+  tiltPivot.rotation.x = lerp(tiltPivot.rotation.x, pitchT, Math.min(1, dt * 1.5));
+  tiltPivot.rotation.z = lerp(tiltPivot.rotation.z, rollT, Math.min(1, dt * 1.5));
+
+  // ---- Subconscious layer 2: peripheral micro-looming (0.9–1.2 Hz) ----
+  const loomTarget = S.running && on('looming') ? 1 : 0;
+  loomU.uStr.value += (loomTarget - loomU.uStr.value) * Math.min(1, dt * 0.6);
+  loomU.uPhase.value += dt * (0.9 + 0.3 * S.intensity);
+  loom.visible = loomU.uStr.value > 0.003;
+
+  // Anchor overlay envelope (~0.45 s: dichoptic in VR, split-field swap on desktop)
+  const xr = renderer.xr.isPresenting;
+  anchorFx.t += dt;
+  const at = anchorFx.t, aOn = at < 0.45;
+  const aA = aOn ? 0.55 * Math.sin(Math.PI * at / 0.45) : 0;
+  anchorL.visible = anchorR.visible = aOn && xr;
+  anchorDesk.visible = aOn && !xr;
+  anchorL.material.opacity = anchorR.material.opacity = aA;
+  anchorDeskU.uAlpha.value = aA; anchorDeskU.uFlip.value = at < 0.22 ? 1 : -1;
+
+  // Wrist gauge (VR)
+  wristMat.uniforms.uVal.value = S.intensity;
+  wristCore.scale.setScalar(0.35 + 0.65 * B.value);
+
+  // Desktop camera look + angular-velocity saccade detection
+  if (!xr) {
+    if (!S.running && !look.drag) look.ty += dt * 0.02;      // idle preview drift
+    look.yaw = lerp(look.yaw, look.ty, Math.min(1, dt * 10));
+    look.pitch = lerp(look.pitch, look.tp, Math.min(1, dt * 10));
+    camera.rotation.set(look.pitch, look.yaw, 0);
+    const av = Math.hypot(look.yaw - prevYaw, look.pitch - prevPitch) / Math.max(dt, 1e-3) / DEG;
+    if (av > 150) injectSaccade();
+    prevYaw = look.yaw; prevPitch = look.pitch;
+  }
+
+  audio.update(dt);
+
+  roAcc += dt;
+  if (roAcc > 0.1 && S.running && !xr) { roAcc = 0; renderReadouts(); }
+}
+
+function renderReadouts() {
+  const B = S.breath, car = S.carrierEff, beat = S.beat;
+  $('#stateBadge').textContent = stateName(beat);
+  ro.roCarrier.textContent = car.toFixed(1) + ' Hz';
+  ro.roBeat.textContent = beat.toFixed(2) + ' Hz';
+  ro.roLR.textContent = (car - beat / 2).toFixed(0) + ' / ' + (car + beat / 2).toFixed(0);
+  ro.roHeart.textContent = S.heartBpm.toFixed(0) + ' bpm';
+  ro.roBreath.textContent = `${B.half === 0 ? 'IN ' : 'OUT'} ${B.inh.toFixed(1)}s / ${B.exh.toFixed(1)}s · ${(60 / (B.inh + B.exh)).toFixed(1)} br/min`;
+  $('#breathBar').style.width = (B.value * 100).toFixed(1) + '%';
+  ro.roDrift.textContent = (B.drift * 100).toFixed(0) + '%';
+  ro.roDil.textContent = S.mode === 'tunnel' ? '×' + S.dilation.toFixed(2) : '—';
+  ro.roSac.textContent = S.counts.saccade;
+  ro.roAnc.textContent = S.counts.anchor;
+  const s = Math.floor(S.sessionT);
+  ro.roTime.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+
+let lastT = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
+  if (renderer.xr.isPresenting) {
+    if (renderer.xr.updateCamera) renderer.xr.updateCamera(camera);   // fresh head pose before overlays/tilt
+    pollXR(dt);
+  }
+  update(dt);
+  flash.visible = S.flashFrames > 0;
+  renderer.render(scene, camera);
+  if (S.flashFrames > 0) S.flashFrames--;
+});
+
+/* =====================================================================
+   UI WIRING
+   ===================================================================== */
+const TOGGLES = [
+  ['engine', 'Subliminal Engine', 'Master switch for every autonomous layer below'],
+  ['shepard', 'Shepard Tension', 'Risset glissando at −24 dBFS under warm brown noise'],
+  ['breath', 'Breath Drift', '4s:4s → 5.5s:1.5s asymmetric pacing over 5 min'],
+  ['looming', 'Peripheral Looming', 'Inward bio-ripples in outer ~18% of FOV, 0.9–1.2 Hz'],
+  ['tilt', 'Vestibular Drift', '±1.2° horizon pitch/roll synced to breath'],
+  ['saccade', 'Saccade Flash', '1-frame crimson/violet + sub-bass on rapid head motion'],
+];
+function buildToggles(host) {
+  TOGGLES.forEach(([k, name, desc]) => {
+    const b = document.createElement('button');
+    b.className = 'tog' + (k === 'engine' ? ' master' : '');
+    b.dataset.key = k; b.type = 'button';
+    b.innerHTML = `<span class="sw"></span><span><b>${name}</b><small>${desc}</small></span>`;
+    b.addEventListener('click', () => { S.layers[k] = !S.layers[k]; syncUI(); });
+    host.appendChild(b);
+  });
+}
+buildToggles($('#setupToggles')); buildToggles($('#panelToggles'));
+
+document.querySelectorAll('.seg[data-bind]').forEach(seg => {
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const key = seg.dataset.bind, v = b.dataset.v;
+    if (key === 'mode') setMode(v);
+    else if (key === 'preset') { S.preset = v; setIntensity(PRESETS[v]); }
+    else if (key === 'audioMode') { S.audioMode = v; syncUI(); }
+  });
+});
+
+function syncUI() {
+  document.querySelectorAll('.tog').forEach(b => {
+    const k = b.dataset.key;
+    b.setAttribute('aria-pressed', S.layers[k] ? 'true' : 'false');
+    b.classList.toggle('muted', k !== 'engine' && !S.layers.engine);
+  });
+  document.querySelectorAll('.seg[data-bind]').forEach(seg => {
+    const cur = { mode: S.mode, preset: S.preset, audioMode: S.audioMode }[seg.dataset.bind];
+    seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cur ? 'true' : 'false'));
+  });
+  $('#inInt').value = Math.round(S.intensity * 100); $('#outInt').textContent = Math.round(S.intensity * 100) + '%';
+  $('#inCar').value = Math.round(S.carrier); $('#outCar').textContent = Math.round(S.carrier) + ' Hz';
+  $('#inVol').value = Math.round(S.volume * 100); $('#outVol').textContent = Math.round(S.volume * 100) + '%';
+  $('#ancChord').value = S.anchor.chord; $('#ancColor').value = S.anchor.colors; $('#ancHaptic').value = S.anchor.haptic;
+}
+
+function setIntensity(v) {
+  S.intensity = clamp(v, 0, 1);
+  const match = Object.entries(PRESETS).find(([, p]) => Math.abs(p - S.intensity) < 0.01);
+  S.preset = match ? match[0] : '';
+  syncUI();
+}
+function setCarrier(v) { S.carrier = clamp(v, 100, 432); syncUI(); }
+function setMode(m) {
+  S.mode = m;
+  orbGroup.visible = m === 'orb'; waveGroup.visible = m === 'wave'; tunnelGroup.visible = m === 'tunnel';
+  ripS.value.fill(0);
+  syncUI();
+}
+
+$('#inInt').addEventListener('input', e => setIntensity(e.target.value / 100));
+$('#inCar').addEventListener('input', e => setCarrier(+e.target.value));
+$('#inVol').addEventListener('input', e => { S.volume = e.target.value / 100; audio.setVolume(S.volume); syncUI(); });
+[['#ancChord', 'chord'], ['#ancColor', 'colors'], ['#ancHaptic', 'haptic']].forEach(([sel, key]) => {
+  $(sel).addEventListener('change', e => {
+    S.anchor[key] = e.target.value;
+    try { localStorage.setItem('nes.anchor', JSON.stringify(S.anchor)); } catch (err) { /* ignore */ }
+  });
+});
+
+const stimBtn = $('#btnStim');
+stimBtn.addEventListener('pointerdown', e => { e.preventDefault(); stimDown(); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => stimBtn.addEventListener(ev, stimUp));
+$('#btnAnchor').addEventListener('click', fireAnchor);
+$('#btnNovel').addEventListener('click', fireNovelty);
+$('#hideBtn').addEventListener('click', togglePanel);
+$('#showPanel').addEventListener('click', togglePanel);
+$('#endBtn').addEventListener('click', endSession);
+
+let panelHidden = false;
+function togglePanel() {
+  panelHidden = !panelHidden;
+  $('#panel').classList.toggle('hidden', panelHidden || !S.running);
+  $('#showPanel').classList.toggle('hidden', !panelHidden || !S.running);
+}
+
+/* ---------------- Session lifecycle ---------------- */
+function beginSession() {
+  if (!S.running) {
+    S.running = true; S.sessionT = 0;
+    Object.assign(S.breath, { phase: 0, half: 0, drift: 0 });
+    S.counts = { saccade: 0, anchor: 0, stim: 0, novelty: 0 };
+  }
+  const p = audio.start();                 // created synchronously inside the click gesture
+  $('#setup').classList.add('hidden');
+  $('#hint').classList.remove('hidden');
+  panelHidden = false;
+  $('#panel').classList.remove('hidden'); $('#showPanel').classList.add('hidden');
+  renderReadouts();
+  return p;
+}
+function endSession() {
+  stimUp();
+  const s = renderer.xr.getSession(); if (s) s.end();
+  S.running = false;
+  audio.stop();
+  $('#panel').classList.add('hidden'); $('#showPanel').classList.add('hidden'); $('#hint').classList.add('hidden');
+  $('#setup').classList.remove('hidden');
+}
+
+$('#startBtn').addEventListener('click', () => { beginSession(); });
+
+const vrBtn = $('#vrBtn'), vrNote = $('#vrNote');
+if (navigator.xr && window.isSecureContext) {
+  navigator.xr.isSessionSupported('immersive-vr').then(ok => {
+    vrBtn.disabled = !ok;
+    vrNote.textContent = ok ? 'Headset ready.' : 'Immersive VR not supported on this device. Use 2D mode.';
+  }).catch(() => { vrNote.textContent = 'WebXR check failed. Use 2D mode.'; });
+} else {
+  vrNote.textContent = window.isSecureContext ? 'WebXR not available in this browser. Use 2D mode.' : 'WebXR needs HTTPS. Use 2D mode.';
+}
+
+vrBtn.addEventListener('click', async () => {
+  beginSession();
+  try {
+    const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+    if (renderer.xr.setFoveation) renderer.xr.setFoveation(0.6);
+    await renderer.xr.setSession(session);
+    U.uPx.value = 1400; haveQ = false;
+    $('#panel').classList.add('hidden'); $('#hint').classList.add('hidden');
+    session.addEventListener('end', () => {
+      camera.position.set(0, 1.6, 0); camera.quaternion.identity(); camera.rotation.order = 'YXZ';
+      look.ty = look.yaw; onResize();
+      if (S.running) { $('#panel').classList.toggle('hidden', panelHidden); $('#hint').classList.remove('hidden'); }
+    });
+  } catch (err) {
+    vrNote.textContent = 'Could not start VR (' + (err && err.message ? err.message : err) + '). Running in 2D.';
+  }
+});
+
+function onResize() {
+  if (renderer.xr.isPresenting) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  U.uPx.value = h * renderer.getPixelRatio();
+  const vh = camera.fov * DEG / 2;
+  loomU.uHalf.value.set(Math.atan(Math.tan(vh) * camera.aspect), vh);
+}
+window.addEventListener('resize', onResize);
+renderer.xr.addEventListener('sessionstart', () => loomU.uHalf.value.set(0.82, 0.82));   // ~47° per-eye half-FOV
+renderer.xr.addEventListener('sessionend', onResize);
+onResize();
+setMode('orb');
+syncUI();
+</script>
+</body>
+</html>
